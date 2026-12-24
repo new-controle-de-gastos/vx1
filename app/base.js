@@ -7,11 +7,17 @@
 //     "TESTE") os nomes são os de sempre: quem já usa continua com tudo.
 //  2) O endereço do servidor (config.js) e se ele é o novo (Supabase) ou
 //     o de antes (Apps Script). O app fala com os dois.
+//  3) VX2: onde fica a raiz do app no site (raiz).
 // =====================================================================
 const Base = (() => {
   const C = typeof CONFIG !== 'undefined' ? CONFIG : {};
   const teste = String(C.TESTE || '').trim(); // ex.: 'VX1'; vazio = app oficial
   const p = teste ? teste.toLowerCase().replace(/[^a-z0-9]/g, '') + '-' : '';
+
+  // VX2: cada versão do app fica numa pasta do site (x2, x3...), mas o app roda sempre no endereço de cima: quem entrega os arquivos da versão em uso
+  // é o service worker (sw.js). Só num navegador sem service worker ele roda direto da pasta da versão: aí a "raiz" é a pasta de cima.
+  const naPasta = typeof PASTA_DA_VERSAO !== 'undefined';
+  const raiz = new URL(naPasta ? '../' : './', self.location.href).href;
 
   /** Aceita o endereço inteiro, só o do projeto ("https://abc.supabase.co") ou o da página do painel do Supabase. */
   function servidor() {
@@ -24,7 +30,7 @@ const Base = (() => {
   /** O endereço do servidor mudou no site (config.js) depois que esta página abriu? (no dia da troca, quem deixa o app aberto precisa saber) */
   async function mudouEndereco() {
     try {
-      const r = await fetch('./config.js', { cache: 'no-cache' });
+      const r = await fetch(raiz + 'config.js', { cache: 'no-cache' });
       const m = r.ok && /^\s*URL_SERVIDOR\s*:\s*(['"])(.*?)\1/m.exec(await r.text());
       return !!m && !!m[2].trim() && m[2].trim() !== String(C.URL_SERVIDOR || '').trim();
     } catch (e) { return false; }
@@ -43,7 +49,7 @@ const Base = (() => {
     chave: (k) => p + k,                           // localStorage
     /** Esta chave do localStorage é deste app? (as do Administrador começam com "adm"; as dos testes, com "vx") */
     minha: (k) => (teste ? k.indexOf(p) === 0 && k.indexOf(p + 'adm') !== 0 : !/^(adm|vx\d)/.test(k)),
-    servidor, mudouEndereco,
+    servidor, mudouEndereco, raiz, naPasta,
     /** O servidor é o novo (Supabase)? */
     novo: () => /\/functions\/v1\//.test(servidor())
   };

@@ -19,7 +19,7 @@ if (typeof Base === 'undefined' || typeof AdminFundo === 'undefined') {
   setTimeout(() => Promise.all(['./', './base.js', './admin-fundo.js', './admin.js'].map(u => fetch(u, { cache: 'reload' }))).catch(() => { /* sem internet: tenta de novo */ }).then(() => location.reload()), n ? 15000 : 1500);
   throw new Error('a página é de uma versão e os arquivos são de outra');
 }
-const VERSAO_ADMIN = 'X1'; // VX1: numeração própria até o sistema novo ficar oficial
+const VERSAO_ADMIN = 'X2'; // VX1: numeração própria até o sistema novo ficar oficial
 const nomeDaVersao = (v) => (/^\d/.test(String(v)) ? 'v' : 'V') + v; // como aparece na tela: "v17", "VX1"
 
 // v17: os erros do próprio Administrador ficam anotados neste aparelho (só os 10 últimos) e vão junto com o próximo pedido do 🐞
@@ -585,7 +585,7 @@ const ErrosApp = (() => {
   const RAIZES = ['inicio', 'lanc', 'pessoas', 'veiculos', 'mais'];
   const ABA_DE = {
     'lanc-ver': 'lanc', 'lanc-editar': 'lanc', pessoa: 'pessoas', veiculo: 'veiculos', gasto: 'veiculos', 'gasto-editar': 'veiculos',
-    'veiculo-editar': 'veiculos', rel: 'veiculos', 'rel-gastos': 'veiculos', 'rel-desempenho': 'veiculos', 'rel-pneus': 'veiculos', lixo: 'mais', melh: 'mais', ia: 'mais', listas: 'mais', convite: 'mais', aparelhos: 'mais'
+    'veiculo-editar': 'veiculos', rel: 'veiculos', 'rel-gastos': 'veiculos', 'rel-desempenho': 'veiculos', 'rel-pneus': 'veiculos', lixo: 'mais', versoes: 'mais', melh: 'mais', ia: 'mais', listas: 'mais', convite: 'mais', aparelhos: 'mais'
   };
   let TELA = 'entrar';
   let DADOS = {};
@@ -1075,6 +1075,7 @@ const ErrosApp = (() => {
     let html = htmlDrive(); // v12
     if (swEsperando) html += '<div class="alerta-caixa azul"><span>Há uma nova versão do app do administrador.</span><button class="botao pequeno" data-acao="atualizar-app" type="button">Atualizar</button></div>';
     html += alertaVinda(); // VX1
+    html += alertaVersoes(); // VX2
     html += '<div class="secao">Esperando você</div><div class="pend">' +
       caixa('pessoas', pedCad, plural(pedCad, 'Pedido de cadastro', 'Pedidos de cadastro')) +
       caixa('pessoas', pedSenha, plural(pedSenha, 'Pedido de senha', 'Pedidos de senha')) +
@@ -1099,10 +1100,12 @@ const ErrosApp = (() => {
       `<a class="botao pequeno" target="_blank" rel="noopener" href="${esc(INFO.urlPasta || '#')}">${Base.novo() ? '📷 Fotos no Backblaze' : '📁 Pasta no Drive'}</a></div></div>`;
     $('inicio-corpo').innerHTML = html;
     seguirVinda(); // VX1
+    lerVersoesDoSite(); // VX2
   };
   $('inicio-corpo').addEventListener('click', (e) => {
     if (e.target.closest('[data-drive]')) { explicarDrive(); return; } // v12
     if (e.target.closest('[data-ver-vinda]')) { irAba('mais'); return; } // VX1
+    if (e.target.closest('[data-ver-versoes]')) { ir('versoes'); return; } // VX2
     const p = e.target.closest('[data-pend]');
     if (p) {
       const a = p.dataset.pend;
@@ -1579,7 +1582,7 @@ function lerItensEd() {
       return 'Oi! Estou testando uma versão nova do Controle de Gastos, mais rápida, e queria a sua ajuda por uns dias.\n\n' +
         '1) Abra este link no celular (Android: no Chrome; iPhone: no Safari):\n' + linkConvite() + '\n\n' +
         `2) Instale do jeito que a tela mostrar. Vai aparecer um ícone roxo, "Gastos ${Base.teste}", ao lado do que você já tem.\n\n` +
-        `3) Abra pelo ícone roxo, toque em "Já tenho conta" e entre com o mesmo nome e a mesma senha de sempre. Se pedir o código do grupo, é ${(D.convite || {}).codigo || ''}\n\n` +
+        `3) Abra pelo ícone roxo, toque em "Já tenho conta" e entre com o seu e-mail e a mesma senha de sempre (se a conta não tem e-mail, com o nome e sobrenome). Se pedir o código do grupo, é ${(D.convite || {}).codigo || ''}\n\n` +
         'Importante: continue lançando os gastos de verdade no app de sempre. O roxo é só para testar, e o que for lançado nele não vale.\n\n' +
         'Pode mexer à vontade: lance por foto e por voz, abra fotos antigas, veja os veículos. Se algo demorar, travar ou ficar estranho, toque no 🐞 no alto da tela e me conte.\n\nObrigado!';
     }
@@ -1667,7 +1670,7 @@ function lerItensEd() {
     html += contas.length ? contas.map((c) => {
       const q = contagemDe(c); // v6: com os lançamentos dos veículos
       return `<div class="pessoa" data-pessoa="${esc(c.id)}"><div class="av">${esc(iniciais(c.nome).toUpperCase())}</div>` +
-        `<div style="min-width:0"><div class="n">${esc(c.nome)}${c.organizador ? '<span class="org">★ Organizador</span>' : ''}</div>` +
+        `<div style="min-width:0"><div class="n">${esc(c.nome)}${c.organizador ? '<span class="org">★ Organizador</span>' : ''}${ehTestador(c) && !c.organizador ? '<span class="org testa">🧪 Testa antes</span>' : ''}</div>` +
         `<div class="s">${c.whatsapp ? esc(zapTexto(c.whatsapp)) : '<span style="color:var(--vermelho)">sem WhatsApp</span>'} · ${plural(c.aparelhos.filter(a => a.conectado).length, '1 celular', '# celulares')}</div>` +
         (q.partes ? `<div class="s conta">${q.partes}</div>` : '') + '</div>' +
         `<div class="d"><b>${q.total}</b>${q.total === 1 ? 'lançamento' : 'lançamentos'}</div></div>`;
@@ -1712,7 +1715,7 @@ function lerItensEd() {
       const acao = cad.dataset.acao;
       const textos = {
         nova: [`Aceitar o cadastro de ${ped.nome} como uma conta nova? Ela começa do zero. Os dados antigos (se ainda estiverem nos Excluídos) continuam lá até o prazo acabar.`, 'Aceitar como conta nova'],
-        restaurar: [`Aceitar e trazer de volta os dados de ${ped.contaExcluidaNome} (lançamentos e veículos)? A pessoa entra com o nome e a senha que escolheu agora.`, 'Aceitar e trazer de volta'],
+        restaurar: [`Aceitar e trazer de volta os dados de ${ped.contaExcluidaNome} (lançamentos e veículos)? A pessoa entra com o ${ped.email ? 'e-mail' : 'nome'} e a senha que escolheu agora.`, 'Aceitar e trazer de volta'],
         recusar: [`Recusar o cadastro de ${ped.nome}?`, 'Recusar']
       };
       if (!(await confirmar(textos[acao][0], textos[acao][1], { perigo: acao === 'recusar' }))) return;
@@ -1733,10 +1736,10 @@ function lerItensEd() {
     const veics = (D.veiculos || []).filter(v => v.contaId === id && !v.excluido);
     const total = D.lancamentos.filter(l => l.contaId === id && !l.excluido).reduce((s, l) => s + (Number(l.valorTotal) || 0), 0);
     let html = '<div class="conteudo-adm">' +
-      `<label for="pe-nome">Nome e sobrenome <small>(usado para entrar no app)</small></label><div class="edit-lin"><input id="pe-nome" value="${esc(c.nome)}"><button type="button" data-salvar="nome">Salvar</button></div>` +
+      `<label for="pe-nome">Nome e sobrenome <small>(como aparece nos grupos)</small></label><div class="edit-lin"><input id="pe-nome" value="${esc(c.nome)}"><button type="button" data-salvar="nome">Salvar</button></div>` +
       `<label for="pe-zap">WhatsApp</label><div class="edit-lin"><input id="pe-zap" inputmode="tel" placeholder="(83) 99999-8888" value="${esc(zapTexto(c.whatsapp))}"><button type="button" data-salvar="zap">Salvar</button></div>` +
       (c.whatsapp ? `<a class="dica-txt" target="_blank" rel="noopener" href="${esc(linkZap(c.whatsapp))}">abrir conversa no WhatsApp</a>` : '') +
-      `<label for="pe-email">E-mail</label><div class="edit-lin"><input id="pe-email" type="email" placeholder="nome@gmail.com" value="${esc(c.email || '')}"><button type="button" data-salvar="email">Salvar</button></div></div>`;
+      `<label for="pe-email">E-mail <small>(usado para entrar no app)</small></label><div class="edit-lin"><input id="pe-email" type="email" placeholder="nome@gmail.com" value="${esc(c.email || '')}"><button type="button" data-salvar="email">Salvar</button></div></div>`;
     html += '<div class="caixa"><h4>Celulares</h4>' + (c.aparelhos.length ? c.aparelhos.map(a =>
       `<div class="lin"><div>${celularHtml(a.modeloNome, a.modelo)}${a.android ? ' · Android ' + esc(a.android) : ''}<div class="sub">último contato ${quandoCurto(a.ultimoUso)}${a.versaoApp ? ' · app ' + esc(a.versaoApp) : ''}</div></div>` +
       (a.conectado ? `<button class="botao pequeno" type="button" data-desconectar="${esc(a.aparelhoId)}">Desconectar</button>` : '<span class="sub">desconectado</span>') + '</div>').join('')
@@ -1753,6 +1756,10 @@ function lerItensEd() {
       })() +
       `<div class="lin"><span>Veículos</span><span>${veics.length ? veics.map(v => esc(nomeVeic(v))).join('<br>') : '—'}</span></div>` +
       `<div class="lin"><span>Senha alterada</span><span>${c.senhaAlteradaEm ? dataHora(c.senhaAlteradaEm) : '—'}</span></div></div>`;
+    if (D.versoes) { // VX2: quem recebe as versões novas do app antes dos outros
+      html += '<div class="menu-lista">' + (c.organizador ? '<div class="lin-fixa"><span class="ic">🧪</span><span>Recebe as versões novas antes<small>O organizador sempre recebe.</small></span></div>'
+        : `<button type="button" data-testador="${esc(c.id)}"><span class="ic">🧪</span><span>Recebe as versões novas antes<small>Para testar, antes de você liberar para todos.</small></span><span class="x"><span class="interruptor${ehTestador(c) ? ' on' : ''}" role="switch" aria-checked="${ehTestador(c)}"></span></span></button>`) + '</div>';
+    }
     html += '<div class="acoes"><button class="botao" type="button" data-nova-senha>🔑 Definir nova senha</button>' +
       (c.organizador ? '<button class="botao" type="button" disabled>★ É o organizador</button>' : '<button class="botao" type="button" data-organizador>★ Tornar organizador</button>') + '</div>' +
       '<div style="margin:0 14px 20px"><button class="botao perigo grande" style="min-height:48px;font-size:16px" type="button" data-excluir-pessoa>Excluir pessoa</button></div>';
@@ -1769,23 +1776,24 @@ function lerItensEd() {
       const q = s.dataset.salvar;
       if (q === 'nome') {
         const r = await tentar(chamar('admRenomearConta', c.id, $('pe-nome').value.trim()));
-        if (r) { aviso('Nome salvo. Avise a pessoa: ela entra com o nome novo.', 5000); await carregar(); }
+        if (r) { aviso('Nome salvo.' + (c.email ? '' : ' Avise a pessoa: sem e-mail na conta, ela entra com o nome novo.'), c.email ? 3500 : 6000); await carregar(); }
       } else if (q === 'zap') {
         const r = await tentar(chamar('admSalvarWhatsapp', c.id, $('pe-zap').value.trim()));
         if (r) { aviso(r.whatsapp ? 'WhatsApp salvo.' : 'WhatsApp removido.'); await carregar(); }
       } else {
         const r = await tentar(chamar('admSalvarEmail', c.id, $('pe-email').value.trim()));
-        if (r) { aviso(r.email ? 'E-mail salvo.' : 'E-mail removido.'); await carregar(); }
+        if (r) { aviso(r.email ? 'E-mail salvo. É com ele que a pessoa entra no app.' : 'E-mail removido. A pessoa passa a entrar com o nome e sobrenome.', 5000); await carregar(); }
       }
       return;
     }
     if (t.closest('[data-ver-lanc]')) { e.preventDefault(); Object.keys(F).forEach(k => { F[k] = ''; }); F.part = c.nome; LANC_ABA = 'lista'; irAba('lanc'); return; }
     const dc = t.closest('[data-desconectar]');
     if (dc) {
-      if (!(await confirmar('Desconectar este celular? A pessoa vai precisar entrar de novo com nome e senha nele.', 'Desconectar'))) return;
+      if (!(await confirmar('Desconectar este celular? A pessoa vai precisar entrar de novo, com e-mail e senha, nele.', 'Desconectar'))) return;
       if (await tentar(chamar('admDesconectarAparelho', dc.dataset.desconectar), 'Celular desconectado.')) await carregar();
       return;
     }
+    if (t.closest('[data-testador]')) { await marcarTestador(c); return; } // VX2
     if (t.closest('[data-nova-senha]')) {
       const v = await pedirTexto('Nova senha para ' + c.nome, 'Use pelo menos 4 caracteres (pode ser só números). Depois passe a senha para a pessoa. Os celulares já conectados continuam funcionando.', { botao: 'Salvar senha' });
       if (v == null) return;
@@ -2284,6 +2292,7 @@ function lerItensEd() {
       '<div class="secao">Configurar</div><div class="menu-lista">' +
       '<button type="button" data-ir="listas"><span class="ic">🏷️</span>Listas<span class="x">categorias e pagamentos</span></button>' +
       '<button type="button" data-ir="convite"><span class="ic">🔗</span>Link de convite e endereço do app<span class="x">›</span></button>' +
+      (D.versoes ? `<button type="button" data-ir="versoes"><span class="ic">🚀</span>Versões do app<span class="x">${esc(resumoVersoes())}</span></button>` : '') + // VX2
       '<button type="button" data-ir="aparelhos"><span class="ic">📱</span>Aparelhos conectados<span class="x">deste app</span></button>' +
       (Base.novo() ? '<button type="button" data-conferir><span class="ic">🔌</span>Conferir as ligações<span class="x">banco, fotos, IA…</span></button>' : '') + // VX1
       // v16: a biometria deste celular fica aqui (antes era a seção "Segurança", lá em cima)
@@ -3033,13 +3042,128 @@ function lerItensEd() {
     }
   });
 
+  // ---------------- Versões do app (VX2) ----------------
+  // No site, cada versão fica numa pasta (versoes.json diz quais existem). O servidor guarda qual está liberada para todos, qual saiu do teste e quem testa antes.
+  let SITE = null; // { ultima, lista: [{ v, nome }] }
+  let siteEm = 0, siteFalhou = false, siteLendo = null;
+  const baseDoApp = () => appDoTeste() || (D && D.convite && D.convite.urlApp) || '';
+  const outroSite = () => { try { return new URL(baseDoApp()).origin !== location.origin; } catch (e) { return true; } }; // (a proteção da página só deixa ler o próprio site)
+  function lerVersoesDoSite(agora) {
+    if (!Base.novo() || !D || !D.versoes || outroSite()) return Promise.resolve();
+    if (!agora && Date.now() - siteEm < 60000) return Promise.resolve();
+    if (siteLendo) return siteLendo;
+    siteLendo = (async () => {
+      const antes = JSON.stringify([SITE, siteFalhou]);
+      try {
+        const r = await fetch(baseDoApp() + 'versoes.json?t=' + Date.now(), { cache: 'no-store' });
+        if (!r.ok) throw new Error(String(r.status));
+        const j = await r.json(), lista = (j.versoes || []).filter(x => x && x.v);
+        if (!lista.some(x => x.v === j.ultima)) throw new Error('lista');
+        SITE = { ultima: j.ultima, lista };
+        siteFalhou = false;
+        siteEm = Date.now();
+      } catch (e) { siteFalhou = true; siteEm = Date.now(); }
+      siteLendo = null;
+      if (JSON.stringify([SITE, siteFalhou]) !== antes && (TELA === 'inicio' || TELA === 'versoes' || TELA === 'mais')) redesenhar();
+    })();
+    return siteLendo;
+  }
+  // com a tela aberta, a versão que acabou de ser publicada aparece sozinha
+  setInterval(() => { if ((TELA === 'versoes' || TELA === 'inicio') && document.visibilityState === 'visible') lerVersoesDoSite(TELA === 'versoes'); }, 15000);
+  const nomeDaPasta = (v) => { const x = SITE && SITE.lista.find(y => y.v === v); return x ? x.nome : 'V' + String(v || '').toUpperCase(); };
+  const ehTestador = (c) => !!(D.versoes && (c.organizador || D.versoes.testadores.includes(c.id)));
+  const testadoresAtuais = () => (D.contas || []).filter(c => !c.excluido && ehTestador(c));
+  /** 'igual' (a última está liberada), 'teste' (só os testadores), 'suspensa' (saiu do teste) ou '' (ainda não sei). */
+  function situacaoVersao() {
+    const v = D && D.versoes;
+    if (!v || !SITE) return '';
+    if (!v.liberada || SITE.ultima === v.liberada) return 'igual';
+    return SITE.ultima === v.suspensa ? 'suspensa' : 'teste';
+  }
+  function resumoVersoes() {
+    const s = situacaoVersao();
+    return s === 'teste' ? `${nomeDaPasta(SITE.ultima)} em teste` : D.versoes.liberada ? nomeDaPasta(D.versoes.liberada) + ' para todos' : '›';
+  }
+  function alertaVersoes() {
+    if (situacaoVersao() !== 'teste') return '';
+    const n = testadoresAtuais().length;
+    return `<div class="alerta-caixa azul"><span>🚀 A <b>${esc(nomeDaPasta(SITE.ultima))}</b> do app está só com ${n === 1 ? 'quem testa (1 pessoa)' : `quem testa (${n} pessoas)`}. Deu tudo certo? Libere para todos.</span><button class="botao pequeno" data-ver-versoes type="button">Ver</button></div>`;
+  }
+  /** Os celulares conectados que usaram o app nos últimos 45 dias, por versão. */
+  function celularesPorVersao() {
+    const m = {};
+    ((D && D.aparelhos) || []).filter(a => a.conectado && a.versaoApp && a.ultimoUso > Date.now() - 45 * UM_DIA).forEach((a) => {
+      const k = String(a.versaoApp).toLowerCase(), c = contaPorId(a.contaId);
+      if (c && c.excluido) return; // (quem saiu do app não conta)
+      (m[k] = m[k] || []).push(c ? c.nome : a.nomeInformado || 'sem nome');
+    });
+    return m;
+  }
+  RENDER.versoes = () => {
+    const V = D.versoes;
+    if (!V) { $('versoes-corpo').innerHTML = '<div class="vazio-adm">O servidor ainda não foi atualizado.</div>'; return; }
+    lerVersoesDoSite(Date.now() - siteEm > 10000);
+    const s = situacaoVersao(), por = celularesPorVersao(), quantos = (v) => { const n = (por[v] || []).length; return n ? plural(n, '1 celular já está nela', '# celulares já estão nela') : 'nenhum celular ainda'; };
+    const ult = SITE ? SITE.ultima : '', testam = testadoresAtuais();
+    $('versoes-sub').textContent = resumoVersoes() === '›' ? '' : resumoVersoes();
+    let html = '';
+    if (!SITE) html += `<div class="caixa"><p class="dica-txt">${outroSite() ? 'Para ver as versões que estão no site, abra o Administrador que fica no mesmo endereço do app.' : siteFalhou ? 'Não consegui ler as versões que estão no site agora. Confira a internet.' : 'Lendo as versões do site…'}</p>${siteFalhou ? '<div class="acoes" style="margin:6px 0 0"><button class="botao pequeno" type="button" data-ler-site>Tentar de novo</button></div>' : ''}</div>`;
+    if (s === 'teste') {
+      html += `<div class="vers em-teste"><div class="vers-tit"><span>🧪</span><div><b>${esc(nomeDaPasta(ult))}</b><small>em teste: só ${testam.length === 1 ? '1 pessoa recebe' : testam.length + ' pessoas recebem'} · ${quantos(ult)}</small></div></div>` +
+        `<button class="botao primario grande" type="button" data-versao="liberar">✅ Liberar a ${esc(nomeDaPasta(ult))} para todos</button>` +
+        `<button class="mini-btn" type="button" data-versao="voltar">Deu problema? Tirar do teste</button></div>`;
+    }
+    if (s === 'suspensa') {
+      html += `<div class="vers parada"><div class="vers-tit"><span>⏸️</span><div><b>${esc(nomeDaPasta(ult))}</b><small>saiu do teste: ninguém recebe${(por[ult] || []).length ? ` · ${plural(por[ult].length, '1 celular ainda está nela', '# celulares ainda estão nela')}` : ''}</small></div></div>` +
+        '<button class="mini-btn" type="button" data-versao="testar">Voltar para o teste</button></div>';
+    }
+    if (V.liberada) {
+      html += `<div class="vers"><div class="vers-tit"><span>✅</span><div><b>${esc(nomeDaPasta(V.liberada))}</b><small>liberada para todos · ${quantos(V.liberada)}</small></div></div>` +
+        (V.anterior && SITE && SITE.lista.some(x => x.v === V.anterior) ? `<button class="mini-btn" type="button" data-versao="desfazer">Deu problema? Voltar todos para a ${esc(nomeDaPasta(V.anterior))}</button>` : '') + '</div>';
+    }
+    html += '<div class="secao">Quem recebe antes, para testar</div><div class="menu-lista">' + (D.contas || []).filter(c => !c.excluido).sort((a, b) => (b.organizador ? 1 : 0) - (a.organizador ? 1 : 0) || a.nome.localeCompare(b.nome, 'pt-BR')).map(c => (c.organizador
+      ? `<div class="lin-fixa"><span class="ic">★</span><span>${esc(c.nome)}<small>é o organizador: sempre recebe</small></span></div>`
+      : `<button type="button" data-testador="${esc(c.id)}"><span class="ic">👤</span><span>${esc(c.nome)}</span><span class="x"><span class="interruptor${ehTestador(c) ? ' on' : ''}" role="switch" aria-checked="${ehTestador(c)}"></span></span></button>`)).join('') + '</div>';
+    // (os celulares copiados do sistema de hoje usam o app de sempre: ficam numa linha só, no fim)
+    const nomes = (l) => { const n = {}; l.forEach((x) => { n[x] = (n[x] || 0) + 1; }); return Object.keys(n).sort((a, b) => a.localeCompare(b, 'pt-BR')).map(x => esc(x) + (n[x] > 1 ? ` (${n[x]} celulares)` : '')).join('<br>'); };
+    const linhaV = (t, l) => `<div class="lin"><span><b>${esc(t)}</b></span><span style="text-align:right">${nomes(l)}</span></div>`;
+    const deAntes = Object.keys(por).filter(k => !/^x/.test(k)), ks = Object.keys(por).filter(k => /^x/.test(k)).sort((a, b) => (SITE ? SITE.lista.findIndex(x => x.v === b) - SITE.lista.findIndex(x => x.v === a) : 0) || (a < b ? 1 : -1));
+    if (ks.length || deAntes.length) html += '<div class="caixa"><h4>Quem está em cada versão</h4>' + ks.map(k => linhaV(nomeDaPasta(k), por[k])).join('') + (deAntes.length ? linhaV('App de sempre', [].concat(...deAntes.map(k => por[k]))) : '') + '</div>';
+    html += '<div class="caixa"><h4>Como funciona</h4><p class="dica-txt">1. Você sobe a versão nova no GitHub. Ela chega só para quem testa.<br>2. Deu tudo certo? Toque em <b>Liberar para todos</b>: o aviso aparece para cada um.<br>3. Deu problema? Toque em <b>Tirar do teste</b>: quem testava volta para a versão de antes. O que foi lançado não se perde.</p></div>';
+    $('versoes-corpo').innerHTML = html;
+  };
+  async function marcarTestador(c) {
+    const sim = !ehTestador(c);
+    const r = await tentar(chamar('admTestador', c.id, sim), sim ? primeiroNome(c.nome) + ' vai receber as versões novas antes.' : primeiroNome(c.nome) + ' recebe as versões novas junto com todos.');
+    if (r) { D.versoes = r; redesenhar(); }
+  }
+  async function mudarVersao(oque) {
+    const V = D.versoes, ult = SITE && SITE.ultima, nova = nomeDaPasta(ult), agora = nomeDaPasta(V.liberada);
+    const T = {
+      liberar: [`Liberar a ${nova} para todos? O aviso “Há uma nova versão” aparece no app de cada pessoa.`, 'Liberar para todos', ult, `${nova} liberada para todos.`],
+      voltar: [`Tirar a ${nova} do teste? Quem está nela volta para a ${agora}. O que foi lançado não se perde.`, 'Tirar do teste', ult, `${nova} saiu do teste.`],
+      testar: [`Voltar a ${nova} para o teste? Quem testa recebe o aviso de novo.`, 'Voltar para o teste', ult, `${nova} em teste.`],
+      desfazer: [`Voltar todos para a ${nomeDaPasta(V.anterior)}? A ${agora} deixa de valer para todos, e o que foi lançado não se perde.`, 'Voltar todos', V.liberada, `Todos voltam para a ${nomeDaPasta(V.anterior)}.`]
+    }[oque];
+    if (!T || !T[2] || !(await confirmar(T[0], T[1], { perigo: oque === 'voltar' || oque === 'desfazer' }))) return;
+    const r = await tentar(chamar('admVersoes', oque === 'desfazer' ? 'voltar' : oque, T[2]), T[3]);
+    if (r) { D.versoes = r; redesenhar(); }
+  }
+  $('versoes-corpo').addEventListener('click', async (e) => {
+    const t = e.target.closest('[data-testador]');
+    if (t) { const c = contaPorId(t.dataset.testador); if (c) await marcarTestador(c); return; }
+    const v = e.target.closest('[data-versao]');
+    if (v) { await mudarVersao(v.dataset.versao); return; }
+    if (e.target.closest('[data-ler-site]')) lerVersoesDoSite(true);
+  });
+
   // ---------------- Convite ----------------
   RENDER.convite = () => {
     const c = D.convite || {};
     const link = linkConvite();
     $('convite-sub').textContent = Base.teste ? 'para quem vai testar o app roxo' : 'para quem vai usar o app de gastos';
     $('convite-corpo').innerHTML = '<div class="conteudo-adm">' +
-      `<p class="dica-txt">${Base.teste ? 'Mande este link para quem vai testar. O código do grupo já vai junto: a pessoa toca em “Já tenho conta” e entra com o mesmo nome e a mesma senha de sempre.' : 'Mande este link para quem vai usar o app. O código do grupo já vai junto: a pessoa só cria a conta (não precisa digitar o código).'}</p>` +
+      `<p class="dica-txt">${Base.teste ? 'Mande este link para quem vai testar. O código do grupo já vai junto: a pessoa toca em “Já tenho conta” e entra com o e-mail e a mesma senha de sempre.' : 'Mande este link para quem vai usar o app. O código do grupo já vai junto: a pessoa só cria a conta (não precisa digitar o código).'}</p>` +
       (link ? `<label>Link de convite</label><input readonly value="${esc(link)}" id="cv-link"><div class="acoes" style="margin:10px 0 0">` +
         '<button class="botao pequeno" type="button" data-copiar-convite>Copiar link</button>' +
         `<a class="botao pequeno zap" target="_blank" rel="noopener" href="${esc('https://wa.me/?text=' + encodeURIComponent(msgConvite()))}">Enviar pelo WhatsApp</a>` +
@@ -3666,7 +3790,7 @@ function lerItensEd() {
     inicio: ['A1', 'Início'], lanc: ['A2', 'Lançamentos'], 'lanc-ver': ['A3', 'Lançamento'], 'lanc-editar': ['A4', 'Editar lançamento'],
     pessoas: ['A5', 'Pessoas'], pessoa: ['A6', 'Pessoa'], veiculos: ['A7', 'Veículos'], veiculo: ['A8', 'Veículo'],
     'veiculo-editar': ['A9', 'Editar veículo'], gasto: ['A10', 'Gasto do veículo'], 'gasto-editar': ['A11', 'Editar gasto do veículo'],
-    entrar: ['A19', 'Entrar'],
+    entrar: ['A19', 'Entrar'], versoes: ['A25', 'Versões do app'],
     mais: ['A12', 'Mais'], lixo: ['A13', 'Lixeira'], melh: ['A14', 'Melhorias'], ia: ['A15', 'IA (uso e chave)'], listas: ['A16', 'Listas'],
     convite: ['A17', 'Convite'], aparelhos: ['A18', 'Aparelhos conectados'], avisos: ['A20', 'Avisos no celular'],
     rel: ['A21', 'Relatório do veículo'], 'rel-gastos': ['A22', 'Relatório · Gastos'], 'rel-desempenho': ['A23', 'Relatório · Desempenho'], 'rel-pneus': ['A24', 'Relatório · Pneus']

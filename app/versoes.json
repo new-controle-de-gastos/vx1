@@ -1,0 +1,19 @@
+{
+  "ultima": "x2",
+  "versoes": [
+    {
+      "v": "x2",
+      "nome": "VX2"
+    }
+  ],
+  "casca": {
+    "index.html": "1dd9a501fdf7b2a5ba7a4e6b413a3e04f06fbaf3c8ea6d9a7aa855fc1f934ca4",
+    "abrir.js": "e2ca4d16b2a54699f886b9c4ba50892bc74e7262498fe860bb5e65566f350938",
+    "base.js": "435afdbf5ebf841c05eb47d8ec84fd20ff83edec4f9d6f62071660d13edcd282",
+    "versoes.js": "7ee76ca5ef3ebcc35c139b4f42f6a16802d5b2059bdf6073eea39904ae952ba8",
+    "manifest.webmanifest": "1494dd22a0da0b24cb8c78a7a824dc1b275850418e8e5fcf84602a32620b1093",
+    "icones/icone-192.png": "17732c04570d7a53d19ce790a3fab25b90aa563ebb09db9e5fda21279f3ec690",
+    "icones/icone-512.png": "fa4839aff21c8c48d1199c89526fdd69264d93081f60dab5f07c9a49ba7feeba",
+    "icones/icone-maskable-512.png": "63467bc3333c3a9a0bfcd939cd3593ad87144513f0384463a054b595aaea69d1"
+  }
+}

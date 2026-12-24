@@ -1087,3 +1087,18 @@ label small { font-weight: 400; color: var(--cinza); }
 .lig.depois i { background: #e6ebf1; color: #34495e; }
 .lig b { display: block; font-size: 14.5px; color: #1d3a5c; }
 .lig small { display: block; font-size: 13px; color: #5a6b7d; line-height: 1.4; overflow-wrap: anywhere; }
+
+/* VX2: versões do app */
+.org.testa { color: #46286b; background: #ece3f8; }
+.menu-lista .lin-fixa { display: flex; align-items: center; gap: 12px; padding: 14px; border-top: 1px solid #edf1f5; font-weight: 600; }
+.menu-lista .lin-fixa:first-child { border-top: none; }
+.menu-lista .lin-fixa small, .menu-lista button small { display: block; font-weight: 400; color: var(--cinza); font-size: 12.5px; margin-top: 2px; }
+.vers { background: #fff; border: 1px solid var(--borda); border-left: 5px solid #2f8f5b; border-radius: 14px; margin: 12px 14px 0; padding: 14px; }
+.vers.em-teste { border-left-color: #7a4fc0; background: #faf7ff; }
+.vers.parada { border-left-color: #c4ccd6; }
+.vers-tit { display: flex; align-items: center; gap: 12px; }
+.vers-tit > span { font-size: 26px; }
+.vers-tit b { display: block; font-size: 19px; }
+.vers-tit small { color: var(--cinza); font-size: 13px; }
+.vers .botao.grande { width: 100%; margin-top: 12px; min-height: 48px; font-size: 16px; }
+.vers .mini-btn { margin-top: 10px; }

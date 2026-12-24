@@ -10,16 +10,16 @@
 // =====================================================================
 // VX1: logo depois de publicar uma versão, por alguns minutos a internet pode entregar um arquivo novo junto com um antigo (a página de antes
 // não chama o base.js, que é novo). Em vez de a tela ficar parada, busca tudo de novo e abre outra vez, sozinho.
-if (typeof Base === 'undefined' || typeof AdminFundo === 'undefined') {
+if (typeof Base === 'undefined' || typeof AdminFundo === 'undefined' || typeof InstalarAdm === 'undefined') {
   const cx = document.createElement('div');
   cx.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#1d3a5c;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;font:18px/1.4 system-ui,sans-serif';
   cx.innerHTML = '<b style="font-size:22px">🔄 Atualizando o app</b><span>A versão nova está chegando. Pode levar alguns minutos.<br>Deixe aberto: ele abre sozinho.</span>';
   document.body.appendChild(cx);
   let n = 0; try { n = Number(sessionStorage.getItem('de_novo')) || 0; sessionStorage.setItem('de_novo', String(n + 1)); } catch (e) { n = 1; }
-  setTimeout(() => Promise.all(['./', './base.js', './admin-fundo.js', './admin.js'].map(u => fetch(u, { cache: 'reload' }))).catch(() => { /* sem internet: tenta de novo */ }).then(() => location.reload()), n ? 15000 : 1500);
+  setTimeout(() => Promise.all(['./', './base.js', './instalar.js', './admin-fundo.js', './admin.js'].map(u => fetch(u, { cache: 'reload' }))).catch(() => { /* sem internet: tenta de novo */ }).then(() => location.reload()), n ? 15000 : 1500);
   throw new Error('a página é de uma versão e os arquivos são de outra');
 }
-const VERSAO_ADMIN = 'X2'; // VX1: numeração própria até o sistema novo ficar oficial
+const VERSAO_ADMIN = 'X2.2'; // VX1: numeração própria até o sistema novo ficar oficial
 const nomeDaVersao = (v) => (/^\d/.test(String(v)) ? 'v' : 'V') + v; // como aparece na tela: "v17", "VX1"
 
 // v17: os erros do próprio Administrador ficam anotados neste aparelho (só os 10 últimos) e vão junto com o próximo pedido do 🐞
@@ -1074,6 +1074,7 @@ const ErrosApp = (() => {
     const caixa = (acao, n, texto, extra) => `<button type="button" class="${n ? 'tem' : ''}" data-pend="${acao}"><b>${n}</b><span>${texto}</span>${extra ? `<small>${extra}</small>` : ''}</button>`;
     let html = htmlDrive(); // v12
     if (swEsperando) html += '<div class="alerta-caixa azul"><span>Há uma nova versão do app do administrador.</span><button class="botao pequeno" data-acao="atualizar-app" type="button">Atualizar</button></div>';
+    html += InstalarAdm.lembrete(); // VX2.2
     html += alertaVinda(); // VX1
     html += alertaVersoes(); // VX2
     html += '<div class="secao">Esperando você</div><div class="pend">' +
@@ -1104,6 +1105,7 @@ const ErrosApp = (() => {
   };
   $('inicio-corpo').addEventListener('click', (e) => {
     if (e.target.closest('[data-drive]')) { explicarDrive(); return; } // v12
+    if (acaoInstalar(e)) return; // VX2.2
     if (e.target.closest('[data-ver-vinda]')) { irAba('mais'); return; } // VX1
     if (e.target.closest('[data-ver-versoes]')) { ir('versoes'); return; } // VX2
     const p = e.target.closest('[data-pend]');
@@ -3514,26 +3516,57 @@ function lerItensEd() {
       const b = atob(String(t).replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((String(t).length + 3) % 4));
       return Uint8Array.from(b, (c) => c.charCodeAt(0));
     },
-    /** Cadastra a digital neste celular. Devolve true se deu certo. */
+    /**
+     * Cadastra a digital neste celular. Devolve true se deu certo.
+     * VX2.2: não ligou? Antes, na maioria das vezes, não aparecia nada: agora uma janela diz o motivo e deixa tentar de novo.
+     */
     async cadastrar() {
-      if (!(await this.disponivel())) { aviso('Este celular não tem a digital (ou ela não está cadastrada nas configurações do Android).', 5000); return false; }
-      try {
-        const cred = await navigator.credentials.create({ publicKey: {
-          challenge: this.aleatorio(32),
-          rp: { name: 'Controle de Gastos - Administrador' },
-          user: { id: this.aleatorio(16), name: 'administrador', displayName: 'Administrador' },
-          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
-          timeout: 60000, attestation: 'none'
-        } });
-        if (!cred) return false;
-        guardar('adm_digital', this.paraTexto(cred.rawId));
-        guardar('adm_digital_perguntado', '1');
-        return true;
-      } catch (e) {
-        if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') aviso('Não foi possível usar a digital: ' + erroMsg(e), 5000);
-        return false;
+      for (;;) {
+        const e = await this.tentarCadastrar();
+        if (!e) return true;
+        if (!(await this.explicar(e))) return false;
       }
+    },
+    /** null = ligou; senão, o erro. */
+    async tentarCadastrar() {
+      if (!(await this.disponivel())) return { name: 'SemBiometria', message: '' };
+      // "discouraged": a chave fica só neste aparelho. Se o celular der erro sem nem perguntar, tenta com a chave guardada no gerenciador de senhas do Google
+      const pedir = (guardada) => navigator.credentials.create({ publicKey: {
+        challenge: this.aleatorio(32),
+        rp: { name: 'Controle de Gastos - Administrador' },
+        user: { id: this.aleatorio(16), name: 'administrador', displayName: 'Administrador' },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: guardada },
+        timeout: 60000, attestation: 'none'
+      } });
+      let cred = null, erro = null;
+      const inicio = Date.now();
+      try { cred = await pedir('discouraged'); } catch (e) {
+        erro = e;
+        if (e.name !== 'NotAllowedError' || Date.now() - inicio < 800) { // (quem cancela ou erra o dedo leva mais do que isso)
+          try { cred = await pedir('preferred'); erro = null; } catch (e2) { erro = e2; }
+        }
+      }
+      if (!cred) return erro || { name: 'SemResposta', message: '' };
+      guardar('adm_digital', this.paraTexto(cred.rawId));
+      guardar('adm_digital_perguntado', '1');
+      return null;
+    },
+    /** Por que não ligou. Devolve true se a pessoa quer tentar de novo. */
+    async explicar(e) {
+      const cancelou = e.name === 'NotAllowedError' || e.name === 'AbortError', nenhuma = e.name === 'SemBiometria', instalado = InstalarAdm.noLugar();
+      const motivo = [e.name, String(e.message || '').replace(/\s*See: https?:\S+/, '').slice(0, 140), instalado ? '' : 'aberto no navegador'].filter(Boolean).join(' · ');
+      ErrosApp.anotar('biometria', motivo);
+      const texto = nenhuma ? 'Este celular diz que não tem digital nem rosto cadastrado. Confira nas configurações do Android, em <b>Segurança</b>.'
+        : cancelou ? 'O celular não recebeu a confirmação. Toque em <b>Tentar de novo</b> e encoste o dedo quando ele pedir.' : 'O celular deu erro ao guardar a biometria.';
+      return new Promise((ok) => {
+        const j = abrirJanela('<h3>🔐 A biometria não ligou</h3><p>' + texto + '</p>' +
+          (instalado ? '' : `<p><b>O Administrador está aberto no navegador, sem instalar.</b> Instale primeiro e ligue a biometria pelo ícone <b>${Base.icone}</b>.</p>`) +
+          `<p class="dica-txt">Se continuar assim, tire um print desta janela. Motivo: ${esc(motivo)}</p>` +
+          '<div class="botoes-j"><button class="botao" data-nao type="button">Agora não</button><button class="botao primario" data-sim type="button">Tentar de novo</button></div>', { aoFechar: () => ok(false), fecharFora: false });
+        j.querySelector('[data-nao]').onclick = () => { janelaAberta.aoFechar = null; fecharJanela(); ok(false); };
+        j.querySelector('[data-sim]').onclick = () => { janelaAberta.aoFechar = null; fecharJanela(); setTimeout(() => ok(true), 120); };
+      });
     },
     /** Pede a digital. Devolve true se a pessoa confirmou. */
     async conferir() {
@@ -3584,6 +3617,28 @@ function lerItensEd() {
     setTimeout(() => $('ent-senha').focus(), 30);
   }
 
+  // VX2.2: aberto no navegador do celular, sem instalar (instalar.js): o cartão na tela de entrar e o lembrete no Início
+  function desenharInstalar() {
+    $('tela-entrar').classList.toggle('so-chrome', InstalarAdm.soChrome());
+    $('ent-instalar').innerHTML = InstalarAdm.cartaoEntrar(!!TOKEN);
+  }
+  function acaoInstalar(e) {
+    const b = e.target.closest('[data-inst]');
+    if (!b) return false;
+    const a = b.dataset.inst;
+    if (a === 'instalar') InstalarAdm.instalar();
+    else if (a === 'depois') InstalarAdm.depois();
+    else if (a === 'aqui') InstalarAdm.aqui();
+    else if (a === 'copiar') copiar(InstalarAdm.endereco());
+    else if (a === 'como') {
+      const j = abrirJanela(InstalarAdm.passoAPasso() + '<div class="botoes-j"><button class="botao primario" data-ok type="button">Entendi</button></div>');
+      j.querySelector('[data-ok]').onclick = () => fecharJanela();
+    }
+    return true;
+  }
+  $('ent-instalar').addEventListener('click', acaoInstalar);
+  InstalarAdm.aoMudar(() => { desenharInstalar(); if (TELA === 'inicio' && D) redesenhar(); });
+
   let PORTAO = false;   // true: o aparelho já está conectado; falta só a digital ou a senha para abrir
   let DIGITAL_FALHOU = false;
   function liberarApp() {
@@ -3618,15 +3673,21 @@ function lerItensEd() {
     const salva = !comDigital && SenhaSalva.ligada(); // v14
     modoSenha(salva);
     if (salva) $('ent-texto').textContent = 'É só clicar em Entrar.';
-    if (comDigital) setTimeout(entrarComDigital, 350);
+    desenharInstalar(); // VX2.2
+    if (comDigital && !InstalarAdm.soChrome()) setTimeout(entrarComDigital, 350);
   }
+  let pedindoDigital = false; // a pergunta do celular está na tela
   async function entrarComDigital() {
     if (!PORTAO) return;
     $('ent-digital-msg').textContent = 'Confirme com a sua digital…';
-    if (await Digital.conferir()) { liberarApp(); return; }
+    pedindoDigital = true;
+    const ok = await Digital.conferir();
+    pedindoDigital = false;
+    if (ok) { liberarApp(); return; }
     DIGITAL_FALHOU = true;
     $('ent-digital-msg').textContent = 'A digital não deu certo.';
     $('ent-digital-ok').textContent = '👆 Tentar de novo';
+    entrarVersaoNova(); // VX2.2
   }
   /** Depois de entrar com a senha num celular: oferece a digital (uma vez; ou de novo, se ela deixou de funcionar). */
   async function oferecerDigital() {
@@ -3673,6 +3734,7 @@ function lerItensEd() {
     modoEntrar(false);
     SenhaSalva.esquecer(); // v14: o aparelho saiu (ou a senha do painel mudou): a senha salva deixa de valer
     modoSenha(false);
+    desenharInstalar(); // VX2.2
     if (!urlServidor()) $('ent-erro').textContent = 'O app não encontrou o endereço do servidor (arquivo config.js).';
   }
   function sairLocal(msg) {
@@ -3766,12 +3828,20 @@ function lerItensEd() {
   // ------------------------------------------------------------------
   let swEsperando = null;
   let pedimosAtualizacao = false;
+  /** VX2.2: na tela de entrar, sem nada digitado, a versão nova entra sozinha (o aviso com o botão fica no Início, que ainda não apareceu). */
+  function entrarVersaoNova() {
+    const campo = $('ent-senha');
+    if (!swEsperando || pedimosAtualizacao || TELA !== 'entrar' || pedindoDigital || janelaAberta || $('ent-entrar').disabled) return;
+    if (document.activeElement === campo || (campo.value && campo.dataset.salva !== '1')) return;
+    pedimosAtualizacao = true;
+    swEsperando.postMessage('atualizar');
+  }
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (pedimosAtualizacao) { pedimosAtualizacao = false; location.reload(); } });
     window.addEventListener('load', async () => {
       try {
         const reg = await navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' }); // v17: a versão nova vem inteira da internet
-        const avisar = (w) => { swEsperando = w; if (TELA === 'inicio') redesenhar(); };
+        const avisar = (w) => { swEsperando = w; if (TELA === 'inicio') redesenhar(); entrarVersaoNova(); };
         if (reg.waiting && navigator.serviceWorker.controller) avisar(reg.waiting);
         reg.addEventListener('updatefound', () => {
           const novo = reg.installing;

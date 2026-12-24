@@ -4,7 +4,7 @@
 //  Ao publicar uma versão nova, aumente o número abaixo.
 //  Só mexe nos caches que começam com "admin-" (os do app das pessoas ficam). VX1: os do teste começam com "vx1-admin-".
 // =====================================================================
-const NUMERO = 'x2';
+const NUMERO = 'x2.2';
 // VX1: (se estes dois arquivos não carregarem, esta versão não entra: o navegador tenta de novo na próxima vez que o app abrir)
 importScripts('./config.js', './base.js?v=' + NUMERO);
 const COMECO = Base.cache;
@@ -18,6 +18,7 @@ const ARQUIVOS = [
   './admin.js',
   './config.js',
   './base.js', // VX1
+  './instalar.js', // VX2.2
   './trava.js',
   './gravador.js',
   './admin-fundo.js',

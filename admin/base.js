@@ -30,7 +30,11 @@ const Base = (() => {
   }
 
   // o de teste é roxo: ninguém confunde com o de sempre
-  if (teste && typeof document !== 'undefined') document.documentElement.classList.add('app-teste');
+  if (teste && typeof document !== 'undefined') {
+    document.documentElement.classList.add('app-teste');
+    const cor = document.querySelector('meta[name="theme-color"]');
+    if (cor) cor.content = '#46286b'; // VX2.2: a barra de cima do celular fica da cor do app
+  }
 
   return {
     teste,

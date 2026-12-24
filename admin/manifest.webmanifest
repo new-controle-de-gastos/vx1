@@ -1,5 +1,5 @@
 {
-  "id": "./",
+  "id": "/vx1/admin/",
   "name": "Administrador VX1 (teste)",
   "short_name": "Admin VX1",
   "description": "Teste do sistema novo: área do organizador do Controle de Gastos",
@@ -8,6 +8,10 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
+  "related_applications": [
+    { "platform": "webapp", "url": "manifest.webmanifest" }
+  ],
+  "prefer_related_applications": false,
   "background_color": "#f4f7fa",
   "theme_color": "#46286b",
   "icons": [

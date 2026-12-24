@@ -14,6 +14,7 @@
   <!-- v17: os arquivos do app (a mesma lista do fim da página), para o navegador buscar todos ao mesmo tempo. Têm de ficar antes da linha de proteção. -->
   <link rel="preload" as="script" href="config.js">
   <link rel="preload" as="script" href="base.js">
+  <link rel="preload" as="script" href="instalar.js">
   <link rel="preload" as="script" href="trava.js">
   <link rel="preload" as="script" href="gravador.js">
   <link rel="preload" as="script" href="admin-fundo.js">
@@ -42,6 +43,7 @@
   <!-- ============ ENTRAR (senha do painel) ============ -->
   <section id="tela-entrar" class="tela oculto">
     <div class="entrar-adm">
+      <div id="ent-instalar"></div><!-- VX2.2: aberto no navegador do celular, sem instalar -->
       <img src="icones/icone-192.png" alt="" class="icone">
       <h1>Controle de Gastos</h1>
       <div class="sub">Administrador <span class="versao" id="entrar-versao"></span></div>
@@ -277,6 +279,7 @@
 
   <script src="config.js"></script>
   <script src="base.js"></script>
+  <script src="instalar.js"></script>
   <script src="trava.js"></script>
   <script src="gravador.js"></script>
   <script src="admin-fundo.js"></script>

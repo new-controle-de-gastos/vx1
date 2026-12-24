@@ -103,7 +103,9 @@ if (typeof Base === 'undefined') {
   // Histórico das versões (o mais novo primeiro). Aparece em Configurações > "O que há de novo"
   // e abre sozinho uma vez depois de cada atualização.
   const NOVIDADES = [
-    ...(Base.teste ? [{ titulo: 'VX1 (teste do sistema novo)', itens: [
+    ...(Base.teste ? [{ titulo: 'VX1.2', itens: [
+      '🌐 <b>Só pelo Chrome:</b> no Android, quem abrir o link do app em outro navegador vê só o botão <b>Abrir no Chrome</b>, o <b>Copie o link</b> e como instalar o Chrome. Quem já usa o app em outro navegador continua usando.'
+    ] }, { titulo: 'VX1 (teste do sistema novo)', itens: [
       '🧪 As telas são as mesmas. O que mudou está por trás: <b>servidor e banco de dados novos</b>, muito mais rápidos.',
       '📷 As fotos sobem até três ao mesmo tempo, e a nota começa a ser lida assim que a última chega.',
       '🔄 Com o app aberto, o que for lançado em outro celular aparece em até 1 minuto (antes, 5).',
@@ -979,10 +981,39 @@ if (typeof Base === 'undefined') {
   });
 
   /** v17: o cartão com o passo a passo para instalar, do jeito deste celular (instalar.js). */
+  // VX1: aberto em outro navegador do Android, aparece só o caminho para o Chrome (sem os campos da conta). Quem ainda tem alguma coisa guardada
+  // neste navegador (a conta foi desconectada, um lançamento não foi enviado, um rascunho) continua podendo entrar por aqui: nada fica preso.
+  let podeSerSoChrome = false;
+  async function nadaGuardadoAqui(motivo, p) {
+    if (!['novo', 'saiu'].includes(motivo) || (p && (p.token || p.nomeServidor))) return false;
+    if (await Sync.pendentes({ tudo: true, semLeitura: true }) || (await Banco.todos('lancamentos')).length) return false;
+    if (((await Banco.lerConfig('rascunhos', [])) || []).length) return false;
+    return !(await Banco.todos('config')).some(c => String(c.chave).indexOf('guardados:') === 0 && c.valor); // o que não foi aceito antes de alguém sair da conta
+  }
   function renderAvisoChromeBoasVindas() {
-    trocarHtml($('bv-chrome'), Instalar.cartaoBoasVindas($('bv-codigo').value.trim()));
+    const codigo = $('bv-codigo').value.trim(), so = podeSerSoChrome && !!Instalar.soNoChrome && Instalar.soNoChrome();
+    $('tela-boas-vindas').classList.toggle('so-chrome', so);
+    trocarHtml($('bv-chrome'), so ? Instalar.telaSoChrome(codigo) : Instalar.cartaoBoasVindas(codigo));
+  }
+  async function copiarLinkDoApp() {
+    const link = Instalar.linkParaColar($('bv-codigo').value.trim());
+    let ok = false;
+    try { await navigator.clipboard.writeText(link); ok = true; } catch (e) {
+      try { // navegador antigo ou de dentro de outro app: copia pela seleção
+        const t = document.createElement('textarea');
+        t.value = link; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+        document.body.appendChild(t); t.select(); ok = document.execCommand('copy'); t.remove();
+      } catch (x) { ok = false; }
+    }
+    if (ok) { toast('✓ Link copiado. Agora abra o Chrome e cole na barra de endereço.', 6000); return; }
+    escolher(`<p>Este navegador não deixou copiar. Toque e segure no link para copiar, depois cole no Chrome:</p><input class="link-mao" readonly aria-label="Link do app" value="${esc(link)}">`,
+      [{ texto: 'Entendi', valor: true, classe: 'primario' }], { html: true });
+    const i = document.querySelector('#dialogo .link-mao');
+    if (i) { i.onfocus = () => i.select(); }
   }
   $('bv-chrome').addEventListener('click', (e) => {
+    const c = e.target.closest('[data-chrome]');
+    if (c && c.dataset.chrome === 'copiar') copiarLinkDoApp();
     const b = e.target.closest('[data-inst]');
     if (!b) return;
     if (b.dataset.inst === 'instalar') Instalar.instalar($('bv-codigo').value.trim());
@@ -1034,8 +1065,10 @@ if (typeof Base === 'undefined') {
     $('bv-codigo').value = codigo;
     $('bv-bloco-codigo').classList.toggle('oculto', !!codigo);
     modoConta(motivo === 'sessao' || motivo === 'saiu' ? 'entrar' : 'criar');
+    podeSerSoChrome = await nadaGuardadoAqui(motivo, p).catch(() => false);
     renderAvisoChromeBoasVindas();
     mostrarTela('boas-vindas', { empilhar: false });
+    entrarVersaoNova();
   }
 
   function mensagemErroConta(e) {
@@ -4613,6 +4646,13 @@ if (typeof Base === 'undefined') {
   });
   window.addEventListener('appinstalled', () => toast('App instalado na tela inicial!'));
 
+  // VX1: quem ainda não entrou na conta não vê o aviso "Há uma nova versão" (ele fica na tela inicial): sem nada digitado, a versão nova entra sozinha
+  function entrarVersaoNova() {
+    if (!swEsperando || pedimosAtualizacao || telaAtual !== 'boas-vindas' || dialogoAberto) return;
+    if (['bv-nome', 'bv-senha', 'bv-senha2', 'bv-zap', 'bv-email'].some(id => $(id).value)) return;
+    pedimosAtualizacao = true;
+    swEsperando.postMessage('atualizar');
+  }
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (pedimosAtualizacao) { pedimosAtualizacao = false; location.reload(); }
@@ -4620,7 +4660,7 @@ if (typeof Base === 'undefined') {
     window.addEventListener('load', async () => {
       try {
         const reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }); // v27: a versão nova vem inteira da internet (sem pedaço velho guardado pelo navegador)
-        const avisarNovaVersao = (w) => { swEsperando = w; if (naPrincipal()) renderInicio(); };
+        const avisarNovaVersao = (w) => { swEsperando = w; if (naPrincipal()) renderInicio(); entrarVersaoNova(); };
         if (reg.waiting && navigator.serviceWorker.controller) avisarNovaVersao(reg.waiting);
         reg.addEventListener('updatefound', () => {
           const novo = reg.installing;
@@ -5144,6 +5184,13 @@ if (typeof Base === 'undefined') {
     try {
       await Banco.abrir();
     } catch (e) {
+      if (Instalar.soNoChrome && Instalar.soNoChrome()) { // VX1: outro navegador, que nem deixa guardar nada no celular: o caminho é o mesmo, pelo Chrome
+        podeSerSoChrome = true;
+        $('bv-codigo').value = (new URLSearchParams(location.search).get('codigo') || '').trim();
+        renderAvisoChromeBoasVindas();
+        mostrarTela('boas-vindas', { empilhar: false });
+        return;
+      }
       document.body.innerHTML = `<p style="padding:24px">Não foi possível abrir o armazenamento do app: ${esc(e.message)}</p>`;
       return;
     }

@@ -5,7 +5,7 @@
 // =====================================================================
 // Versão do app (fica aqui, e não no config.js, para o config.js de quem já
 // instalou continuar valendo nas atualizações).
-const VERSAO_DO_APP = 'X1'; // VX1: numeração própria até o sistema novo ficar oficial
+const VERSAO_DO_APP = 'X1.2'; // VX1: numeração própria até o sistema novo ficar oficial (depois do ponto, a atualização do teste)
 const NOME_DA_VERSAO = (/^\d/.test(VERSAO_DO_APP) ? 'v' : 'V') + VERSAO_DO_APP; // como aparece na tela: "v27", "VX1"
 
 // v27: os erros do próprio app (que a pessoa nem vê) ficam anotados neste celular, só os 10 últimos, e vão junto com o próximo

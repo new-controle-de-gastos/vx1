@@ -80,6 +80,26 @@ const Instalar = (() => {
       `S.browser_fallback_url=${encodeURIComponent(reserva)};end`;
   }
 
+  // VX1: aberto em outro navegador do Android (ou dentro do Instagram…): o caminho é só pelo Chrome
+  const soNoChrome = () => ['android-outro', 'android-app'].includes(situacao());
+  const LOJA_CHROME = 'https://play.google.com/store/apps/details?id=com.android.chrome';
+  /** Abre a Play Store já na página do Chrome (sem a loja no celular, a página dela na internet). */
+  const linkLoja = () => `intent://details?id=com.android.chrome#Intent;scheme=market;package=com.android.vending;S.browser_fallback_url=${encodeURIComponent(LOJA_CHROME)};end`;
+  /** O link deste app, com o código do grupo (para copiar e colar no Chrome). */
+  function linkParaColar(codigo) { const u = new URL(location.href); u.hash = ''; if (codigo) u.searchParams.set('codigo', codigo); return u.href; }
+  /** A primeira tela inteira de quem abriu em outro navegador: só "Abrir no Chrome" e como instalar o Chrome. */
+  function telaSoChrome(codigo) {
+    const esc = window.App.esc, app = appDeDentro();
+    const onde = app ? (app === 'outro app' ? 'dentro de outro app' : `dentro do <b>${esc(app)}</b>`) : `no <b>${esc(outroNavegador())}</b>`;
+    return '<div class="inst so-chrome"><h3>Abra pelo Google Chrome</h3>' +
+      `<p class="sub">O link abriu ${onde}, e por aqui o app não instala direito.</p>` +
+      `<a class="botao verde" data-chrome="abrir" href="${esc(linkChrome(codigo))}">Abrir no Chrome</a>` +
+      '<div class="nao-abriu">Não abriu? <button type="button" data-chrome="copiar">Copie o link</button>, abra o Chrome e cole na barra de endereço.</div>' +
+      '<div class="sem-chrome"><h4>Não tem o Chrome?</h4>' +
+      lista(['Toque em <b>Instalar o Chrome</b>. A Play Store abre direto nele, e é grátis.', 'Quando terminar, volte a esta página e toque em <b>Abrir no Chrome</b>.']) +
+      `<a class="botao" data-chrome="loja" href="${esc(linkLoja())}">Instalar o Chrome</a></div></div>`;
+  }
+
   // ---- passo a passo de cada celular ----
   const PASSOS_IPHONE_SAFARI = [
     `Toque em ${ico('⋯')} (embaixo) e depois em <b>Compartilhar</b> ${ico(SVG_COMPARTILHAR)}`,
@@ -259,6 +279,6 @@ const Instalar = (() => {
 
   return {
     situacao, falta, cartaoBoasVindas, htmlInicio, instalar, janela, abrirNoChrome, lembrarDepois, agoraNao, aoMudar,
-    linkChrome, outroNavegador, verificarInstalado, instalado
+    linkChrome, outroNavegador, verificarInstalado, instalado, soNoChrome, telaSoChrome, linkParaColar
   };
 })();

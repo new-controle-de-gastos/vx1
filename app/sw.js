@@ -2,7 +2,7 @@
 //  SERVICE WORKER — permite abrir o app sem internet.
 //  Ao publicar uma versão nova dos arquivos, aumente o número abaixo.
 // =====================================================================
-const NUMERO = 'x1';
+const NUMERO = 'x1.2';
 // VX1: o app de teste mora no mesmo site do app de hoje: o que ele guarda tem outro começo de nome ('vx1-app-'), e um não apaga o do
 // outro. (Se estes dois arquivos não carregarem, esta versão não entra: o navegador tenta de novo na próxima vez que o app abrir.)
 importScripts('./config.js', './base.js?v=' + NUMERO);
@@ -55,6 +55,30 @@ const ARQUIVOS = [
 ];
 
 const MARCA = './esta-versao-ja-vale'; // VX1: guardada quando esta versão começa a valer
+// VX1: a primeira publicação (x1) não sabe trocar de versão sozinha para quem só abriu o link e ainda não entrou na conta (o aviso "Há uma nova
+// versão" fica na tela inicial). Nesse caso esta versão entra e abre a página de novo. Com a conta aberta nada muda: aparece o aviso, como sempre.
+let abrirDeNovo = false;
+function ninguemEntrou() {
+  const ler = new Promise((ok) => {
+    try {
+      const r = indexedDB.open(Base.banco);
+      r.onupgradeneeded = () => { try { r.transaction.abort(); } catch (e) { /* segue */ } }; // o banco não existe: quem cria é o app
+      r.onerror = r.onblocked = () => ok(false);
+      r.onsuccess = () => {
+        const db = r.result;
+        try {
+          const q = db.transaction('config').objectStore('config').get('perfil');
+          q.onsuccess = () => { ok(!(q.result && q.result.valor && q.result.valor.token)); db.close(); };
+          q.onerror = () => { ok(false); db.close(); };
+        } catch (e) { ok(false); db.close(); }
+      };
+    } catch (e) { ok(false); }
+  });
+  return Promise.race([ler, new Promise(ok => setTimeout(() => ok(false), 3000))]);
+}
+async function abrirPaginasDeNovo() {
+  for (const c of await self.clients.matchAll({ type: 'window' })) { try { c.navigate(c.url).catch(() => { /* na próxima vez que abrir */ }); } catch (e) { /* idem */ } }
+}
 self.addEventListener('install', (e) => {
   // cache: 'reload' busca direto da internet (sem cópias velhas guardadas pelo navegador). VX1: com o número da versão no endereço, também
   // não vem uma cópia velha de algum computador da internet no caminho: ou entram todos os arquivos novos, ou a versão não entra.
@@ -65,7 +89,8 @@ self.addEventListener('install', (e) => {
       if (!r.ok) throw new Error(u + ': ' + r.status);
       await c.put(u, r);
     }));
-    if (soEndereco) self.skipWaiting(); // entra sozinha, sem pedir para atualizar
+    abrirDeNovo = !!self.registration.active && await caches.has(COMECO + 'x1') && await ninguemEntrou();
+    if (soEndereco || abrirDeNovo) self.skipWaiting(); // entra sozinha, sem pedir para atualizar
   }));
 });
 
@@ -76,6 +101,7 @@ self.addEventListener('activate', (e) => {
       .then(chaves => Promise.all(chaves.filter(k => k !== VERSAO && k.indexOf(COMECO) === 0).map(k => caches.delete(k))))
       .then(() => caches.open(VERSAO)).then(c => c.put(MARCA, new Response('sim')))
       .then(() => self.clients.claim())
+      .then(() => { if (abrirDeNovo) return abrirPaginasDeNovo(); })
   );
 });
 

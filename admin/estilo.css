@@ -1139,3 +1139,55 @@ label small { font-weight: 400; color: var(--cinza); }
 #tela-entrar.so-chrome .entrar-adm > .sub { order: 3; }
 #tela-entrar.so-chrome #ent-instalar { order: 4; margin-top: 8px; }
 .janela .inst.na-janela h3 { margin-bottom: 8px; }
+
+/* VX2.3: a primeira entrada igual à do app das pessoas: a linha que diz o que é, o lembrete de instalar e as permissões de uma vez */
+.entrar-adm > .sobre-app { font-size: 14px; line-height: 1.45; margin: 0 0 16px; }
+.sobre-app a { color: var(--azul2); font-weight: 600; white-space: nowrap; }
+#tela-entrar.so-chrome .sobre-app { order: 5; margin: 0 8px; font-size: 13.5px; }
+/* v17: lembrete para instalar, na tela inicial (forte, mas sem atrapalhar) */
+.lemb { position: relative; background: linear-gradient(135deg, #e9f7ee, #eef6ff); border: 1.5px solid #9fd3b3; border-radius: 16px; padding: 14px 14px 10px; margin: 10px 14px 6px; }
+.lemb .lin { display: flex; gap: 12px; align-items: flex-start; }
+.lemb .ic { position: relative; flex: none; width: 46px; height: 46px; border-radius: 50%; background: #1f7a45; display: flex; align-items: center; justify-content: center; font-size: 23px; margin-top: 2px; }
+.lemb .ic::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 3px solid #1f7a45; animation: lemb-onda 2s ease-out infinite; }
+@keyframes lemb-onda { from { transform: scale(1); opacity: .75; } to { transform: scale(1.5); opacity: 0; } }
+.lemb .ic span { display: inline-block; animation: lemb-balanca 4s ease-in-out infinite; }
+@keyframes lemb-balanca { 0%, 78%, 100% { transform: rotate(0); } 82% { transform: rotate(-16deg); } 86% { transform: rotate(13deg); } 90% { transform: rotate(-9deg); } 94% { transform: rotate(5deg); } }
+.lemb h4 { margin: 0 0 3px; font-size: 16.5px; color: #1f5a37; }
+.lemb p { margin: 0; font-size: 14px; color: #34495e; line-height: 1.38; }
+.lemb .botao.verde { position: relative; overflow: hidden; margin-top: 12px; width: 100%; background: #1f7a45; border-color: #1f7a45; color: #fff; font-size: 16.5px; padding: 13px; }
+.lemb .botao.verde::after { content: ''; position: absolute; top: 0; bottom: 0; width: 38%; left: -60%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.5), transparent);
+  animation: lemb-brilho 3s ease-in-out infinite; }
+@keyframes lemb-brilho { 0%, 50% { left: -60%; } 100% { left: 130%; } }
+.lemb .depois { display: block; margin: 6px auto 0; background: none; border: none; color: #2f5f8a; text-decoration: underline; font-size: 14px; padding: 6px; }
+.faixa-inst { display: flex; align-items: center; gap: 10px; margin: 10px 14px 6px; padding: 8px 8px 8px 12px; border-radius: 14px; background: #e9f7ee; border: 1.5px solid #9fd3b3; }
+.faixa-inst .ponto { position: relative; flex: none; width: 12px; height: 12px; border-radius: 50%; background: #1f7a45; }
+.faixa-inst .ponto::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: #1f7a45; animation: lemb-pisca 1.6s ease-out infinite; }
+@keyframes lemb-pisca { from { transform: scale(1); opacity: .7; } to { transform: scale(2.4); opacity: 0; } }
+.faixa-inst span { flex: 1; font-size: 14.2px; color: #1f5a37; font-weight: 600; line-height: 1.3; }
+.faixa-inst .botao { background: #1f7a45; border-color: #1f7a45; color: #fff; padding: 8px 14px; min-height: 0; font-size: 14px; margin: 0; }
+@media (prefers-reduced-motion: reduce) { .lemb *, .lemb *::after, .faixa-inst *::after, .perm-mao { animation: none !important; } }
+@media (min-width: 900px) { .lemb, .faixa-inst { margin-left: 0; margin-right: 0; } }
+.fundo-adm.perm-fundo { padding: 0; background: var(--fundo); display: block; overflow-y: auto; }
+.janela.perm-tela { width: 100%; max-width: 520px; min-height: 100%; max-height: none; margin: 0 auto; display: flex; flex-direction: column; padding: 0 16px calc(18px + env(safe-area-inset-bottom)); border-radius: 0; box-shadow: none; background: transparent; overflow: visible; }
+.perm-topo { margin: 0 -16px 16px; padding: calc(34px + env(safe-area-inset-top)) 22px 26px; background: var(--azul); color: #fff; text-align: center; border-radius: 0 0 26px 26px; }
+.perm-mao { font-size: 44px; line-height: 1; display: inline-block; transform-origin: 70% 80%; animation: perm-tchau 1.4s .4s ease-in-out 1; }
+@keyframes perm-tchau { 0%, 100% { transform: rotate(0); } 20%, 60% { transform: rotate(16deg); } 40%, 80% { transform: rotate(-10deg); } }
+.perm-topo h2 { margin: 8px 0 4px; font-size: 25px; color: #fff; }
+.janela .perm-topo p { margin: 0; font-size: 16px; line-height: 1.4; color: rgba(255, 255, 255, .88); }
+.janela .perm-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.perm-lista li { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid #e1e7ee; border-radius: 16px; padding: 14px; }
+.perm-ic { flex: none; width: 48px; height: 48px; border-radius: 14px; background: var(--azul-claro); display: inline-flex; align-items: center; justify-content: center; font-size: 25px; }
+.perm-lista li > div { flex: 1; min-width: 0; }
+.perm-lista b { display: block; font-size: 17px; }
+.perm-lista small { display: block; font-size: 14px; line-height: 1.35; color: var(--cinza); margin-top: 1px; }
+.perm-lista i { flex: none; font-style: normal; font-size: 13px; font-weight: 700; border-radius: 12px; padding: 4px 10px; }
+.perm-lista i.sim { background: #e3f6ea; color: #1e7a44; }
+.perm-lista i.nao { background: #fff1e0; color: #9a5b12; }
+.perm-lista li.perm-sim { border-color: #bfe5cd; }
+.perm-lista li.perm-nao { border-color: #f0d3a8; }
+.janela .perm-dica { margin: 14px 4px; font-size: 15px; line-height: 1.45; color: #42566b; text-align: center; }
+.perm-dica:empty { display: none; }
+.botao.perm-verde { background: #1f8b4c; border-color: #1f8b4c; color: #fff; }
+.botao.perm-verde:disabled { opacity: .75; }
+.perm-tela [data-tudo] { margin-top: auto; }
+.perm-depois { background: none; border: none; color: var(--azul2); font-weight: 600; font-size: 15px; padding: 14px; text-decoration: underline; }

@@ -19,7 +19,7 @@ if (typeof Base === 'undefined' || typeof AdminFundo === 'undefined' || typeof I
   setTimeout(() => Promise.all(['./', './base.js', './instalar.js', './admin-fundo.js', './admin.js'].map(u => fetch(u, { cache: 'reload' }))).catch(() => { /* sem internet: tenta de novo */ }).then(() => location.reload()), n ? 15000 : 1500);
   throw new Error('a página é de uma versão e os arquivos são de outra');
 }
-const VERSAO_ADMIN = 'X2.2'; // VX1: numeração própria até o sistema novo ficar oficial
+const VERSAO_ADMIN = 'X2.3'; // VX1: numeração própria até o sistema novo ficar oficial
 const nomeDaVersao = (v) => (/^\d/.test(String(v)) ? 'v' : 'V') + v; // como aparece na tela: "v17", "VX1"
 
 // v17: os erros do próprio Administrador ficam anotados neste aparelho (só os 10 últimos) e vão junto com o próximo pedido do 🐞
@@ -1074,7 +1074,7 @@ const ErrosApp = (() => {
     const caixa = (acao, n, texto, extra) => `<button type="button" class="${n ? 'tem' : ''}" data-pend="${acao}"><b>${n}</b><span>${texto}</span>${extra ? `<small>${extra}</small>` : ''}</button>`;
     let html = htmlDrive(); // v12
     if (swEsperando) html += '<div class="alerta-caixa azul"><span>Há uma nova versão do app do administrador.</span><button class="botao pequeno" data-acao="atualizar-app" type="button">Atualizar</button></div>';
-    html += InstalarAdm.lembrete(); // VX2.2
+    html += BLOQUEADO && InstalarAdm.situacao() === 'menu' ? htmlBloqueado() : InstalarAdm.lembrete(); // VX2.3
     html += alertaVinda(); // VX1
     html += alertaVersoes(); // VX2
     html += '<div class="secao">Esperando você</div><div class="pend">' +
@@ -1584,7 +1584,7 @@ function lerItensEd() {
       return 'Oi! Estou testando uma versão nova do Controle de Gastos, mais rápida, e queria a sua ajuda por uns dias.\n\n' +
         '1) Abra este link no celular (Android: no Chrome; iPhone: no Safari):\n' + linkConvite() + '\n\n' +
         `2) Instale do jeito que a tela mostrar. Vai aparecer um ícone roxo, "Gastos ${Base.teste}", ao lado do que você já tem.\n\n` +
-        `3) Abra pelo ícone roxo, toque em "Já tenho conta" e entre com o seu e-mail e a mesma senha de sempre (se a conta não tem e-mail, com o nome e sobrenome). Se pedir o código do grupo, é ${(D.convite || {}).codigo || ''}\n\n` +
+        `3) Abra pelo ícone roxo, toque em "Já tenho conta" e entre com o seu e-mail e a sua senha (se a conta não tem e-mail, com o nome e sobrenome). Se pedir o código do grupo, é ${(D.convite || {}).codigo || ''}\n\n` +
         'Importante: continue lançando os gastos de verdade no app de sempre. O roxo é só para testar, e o que for lançado nele não vale.\n\n' +
         'Pode mexer à vontade: lance por foto e por voz, abra fotos antigas, veja os veículos. Se algo demorar, travar ou ficar estranho, toque no 🐞 no alto da tela e me conte.\n\nObrigado!';
     }
@@ -3113,7 +3113,7 @@ function lerItensEd() {
     if (s === 'teste') {
       html += `<div class="vers em-teste"><div class="vers-tit"><span>🧪</span><div><b>${esc(nomeDaPasta(ult))}</b><small>em teste: só ${testam.length === 1 ? '1 pessoa recebe' : testam.length + ' pessoas recebem'} · ${quantos(ult)}</small></div></div>` +
         `<button class="botao primario grande" type="button" data-versao="liberar">✅ Liberar a ${esc(nomeDaPasta(ult))} para todos</button>` +
-        `<button class="mini-btn" type="button" data-versao="voltar">Deu problema? Tirar do teste</button></div>`;
+        (SITE.lista.some(x => x.v === V.liberada) ? '<button class="mini-btn" type="button" data-versao="voltar">Deu problema? Tirar do teste</button>' : '') + '</div>'; // (a liberada já saiu do site: não há para onde voltar)
     }
     if (s === 'suspensa') {
       html += `<div class="vers parada"><div class="vers-tit"><span>⏸️</span><div><b>${esc(nomeDaPasta(ult))}</b><small>saiu do teste: ninguém recebe${(por[ult] || []).length ? ` · ${plural(por[ult].length, '1 celular ainda está nela', '# celulares ainda estão nela')}` : ''}</small></div></div>` +
@@ -3165,7 +3165,7 @@ function lerItensEd() {
     const link = linkConvite();
     $('convite-sub').textContent = Base.teste ? 'para quem vai testar o app roxo' : 'para quem vai usar o app de gastos';
     $('convite-corpo').innerHTML = '<div class="conteudo-adm">' +
-      `<p class="dica-txt">${Base.teste ? 'Mande este link para quem vai testar. O código do grupo já vai junto: a pessoa toca em “Já tenho conta” e entra com o e-mail e a mesma senha de sempre.' : 'Mande este link para quem vai usar o app. O código do grupo já vai junto: a pessoa só cria a conta (não precisa digitar o código).'}</p>` +
+      `<p class="dica-txt">${Base.teste ? 'Mande este link para quem vai testar. O código do grupo já vai junto: a pessoa toca em “Já tenho conta” e entra com o e-mail e a senha da conta.' : 'Mande este link para quem vai usar o app. O código do grupo já vai junto: a pessoa só cria a conta (não precisa digitar o código).'}</p>` +
       (link ? `<label>Link de convite</label><input readonly value="${esc(link)}" id="cv-link"><div class="acoes" style="margin:10px 0 0">` +
         '<button class="botao pequeno" type="button" data-copiar-convite>Copiar link</button>' +
         `<a class="botao pequeno zap" target="_blank" rel="noopener" href="${esc('https://wa.me/?text=' + encodeURIComponent(msgConvite()))}">Enviar pelo WhatsApp</a>` +
@@ -3557,11 +3557,12 @@ function lerItensEd() {
       const cancelou = e.name === 'NotAllowedError' || e.name === 'AbortError', nenhuma = e.name === 'SemBiometria', instalado = InstalarAdm.noLugar();
       const motivo = [e.name, String(e.message || '').replace(/\s*See: https?:\S+/, '').slice(0, 140), instalado ? '' : 'aberto no navegador'].filter(Boolean).join(' · ');
       ErrosApp.anotar('biometria', motivo);
-      const texto = nenhuma ? 'Este celular diz que não tem digital nem rosto cadastrado. Confira nas configurações do Android, em <b>Segurança</b>.'
+      const inseguro = /certificate/i.test(String(e.message || '')); // VX2.3
+      const texto = inseguro ? 'O Chrome está tratando este endereço como <b>não seguro</b>, e por isso não deixa ligar a biometria. Toque no símbolo no começo da barra de endereço para ver o motivo.' : nenhuma ? 'Este celular diz que não tem digital nem rosto cadastrado. Confira nas configurações do Android, em <b>Segurança</b>.'
         : cancelou ? 'O celular não recebeu a confirmação. Toque em <b>Tentar de novo</b> e encoste o dedo quando ele pedir.' : 'O celular deu erro ao guardar a biometria.';
       return new Promise((ok) => {
         const j = abrirJanela('<h3>🔐 A biometria não ligou</h3><p>' + texto + '</p>' +
-          (instalado ? '' : `<p><b>O Administrador está aberto no navegador, sem instalar.</b> Instale primeiro e ligue a biometria pelo ícone <b>${Base.icone}</b>.</p>`) +
+          (instalado || inseguro ? '' : `<p><b>O Administrador está aberto no navegador, sem instalar.</b> Instale primeiro e ligue a biometria pelo ícone <b>${Base.icone}</b>.</p>`) +
           `<p class="dica-txt">Se continuar assim, tire um print desta janela. Motivo: ${esc(motivo)}</p>` +
           '<div class="botoes-j"><button class="botao" data-nao type="button">Agora não</button><button class="botao primario" data-sim type="button">Tentar de novo</button></div>', { aoFechar: () => ok(false), fecharFora: false });
         j.querySelector('[data-nao]').onclick = () => { janelaAberta.aoFechar = null; fecharJanela(); ok(false); };
@@ -3617,35 +3618,131 @@ function lerItensEd() {
     setTimeout(() => $('ent-senha').focus(), 30);
   }
 
-  // VX2.2: aberto no navegador do celular, sem instalar (instalar.js): o cartão na tela de entrar e o lembrete no Início
+  // VX2.2: aberto no navegador do celular, sem instalar (instalar.js): o cartão na tela de entrar e o lembrete no Início. VX2.3: fora do Chrome, só o caminho para ele
   function desenharInstalar() {
     $('tela-entrar').classList.toggle('so-chrome', InstalarAdm.soChrome());
-    $('ent-instalar').innerHTML = InstalarAdm.cartaoEntrar(!!TOKEN);
+    $('ent-instalar').innerHTML = BLOQUEADO && InstalarAdm.situacao() === 'menu' ? '' : InstalarAdm.cartaoEntrar();
   }
   function acaoInstalar(e) {
     const b = e.target.closest('[data-inst]');
     if (!b) return false;
     const a = b.dataset.inst;
     if (a === 'instalar') InstalarAdm.instalar();
+    else if (a === 'agora') InstalarAdm.instalar().then((ofereceu) => { if (!ofereceu) comoInstalar(); });
     else if (a === 'depois') InstalarAdm.depois();
-    else if (a === 'aqui') InstalarAdm.aqui();
-    else if (a === 'copiar') copiar(InstalarAdm.endereco());
-    else if (a === 'como') {
-      const j = abrirJanela(InstalarAdm.passoAPasso() + '<div class="botoes-j"><button class="botao primario" data-ok type="button">Entendi</button></div>');
-      j.querySelector('[data-ok]').onclick = () => fecharJanela();
-    }
+    else if (a === 'agora-nao') InstalarAdm.agoraNao();
+    else if (a === 'copiar') copiar(InstalarAdm.endereco(), '✓ Link copiado. Agora abra o Chrome e cole na barra de endereço.');
     return true;
+  }
+  function comoInstalar() {
+    const j = abrirJanela(InstalarAdm.passoAPasso() + '<div class="botoes-j"><button class="botao primario" data-ok type="button">Entendi</button></div>');
+    j.querySelector('[data-ok]').onclick = () => fecharJanela();
   }
   $('ent-instalar').addEventListener('click', acaoInstalar);
   InstalarAdm.aoMudar(() => { desenharInstalar(); if (TELA === 'inicio' && D) redesenhar(); });
 
+  // ------------------------------------------------------------------
+  //  VX2.3: na primeira vez neste celular, as permissões de uma vez (como no app das pessoas): o microfone (o 🐞) e os avisos.
+  //  Quem pergunta é sempre o celular. "Agora não" ou negar não impede nada: dá para ligar depois.
+  // ------------------------------------------------------------------
+  const Permissoes = {
+    TIPOS: {
+      microfone: { ic: '🎤', nome: 'Microfone', para: 'Gravar um pedido pelo 🐞', falta: 'Sem ele, o pedido do 🐞 é só escrito.', sim: 'Permitido', nao: 'Não permitido' },
+      avisos: { ic: '🔔', nome: 'Avisos', para: 'Saber na hora quando chega um pedido', falta: 'Sem eles, os pedidos só aparecem quando o app abre.', sim: 'Ligados', nao: 'Não permitidos' }
+    },
+    /** 'sim', 'nao' (negada), 'falta' (o celular ainda vai perguntar) ou 'sem' (este aparelho não tem). */
+    async estado(t) {
+      if (t === 'avisos') {
+        if (!suportaAvisos()) return 'sem';
+        return Notification.permission === 'denied' ? 'nao' : Notification.permission === 'granted' && (await inscricaoAtual()) ? 'sim' : 'falta';
+      }
+      if (!Gravador.suportado()) return 'sem';
+      try { const r = await navigator.permissions.query({ name: 'microphone' }); return { granted: 'sim', denied: 'nao' }[r.state] || 'falta'; } catch (e) { return 'falta'; }
+    },
+    async pedir(t) {
+      try {
+        if (t === 'microfone') { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach(x => x.stop()); return 'sim'; }
+        const p = await Notification.requestPermission();
+        if (p !== 'granted') return p === 'denied' ? 'nao' : 'falta';
+        await inscrever(await chamar('admAvisos'));
+        marcarLigado(true);
+        return 'sim';
+      } catch (e) { return t === 'microfone' ? 'nao' : 'falta'; }
+    },
+    linha(t, e) {
+      const T = this.TIPOS[t], sit = e === 'sim' ? `<i class="sim">✓ ${T.sim}</i>` : e === 'nao' ? `<i class="nao">${T.nao}</i>` : '';
+      return `<li class="perm-${e}"><span class="perm-ic" aria-hidden="true">${T.ic}</span><div><b>${T.nome}</b><small>${e === 'nao' ? T.falta : T.para}</small></div>${sit}</li>`;
+    },
+    async primeiraVez() {
+      if (!Digital.celular() || InstalarAdm.soChrome()) return;
+      const onde = InstalarAdm.noLugar() ? 'i' : 'n'; // instalado, o Android guarda os avisos à parte: vale uma vez no navegador e uma no app instalado
+      let ja = 'in';
+      try { ja = localStorage.getItem(Base.chave('adm_permissoes')) || ''; } catch (e) { /* sem armazenamento: não pergunta */ }
+      if (ja.includes(onde)) return;
+      const como = {}, ordem = [];
+      for (const t of ['microfone', 'avisos']) { como[t] = await this.estado(t); if (como[t] !== 'sem') ordem.push(t); }
+      const anotar = () => guardar('adm_permissoes', ja + onde), faltam = () => ordem.filter(t => como[t] !== 'sim');
+      if (!faltam().length) { anotar(); return; }
+      if (TELA === 'entrar' || PORTAO || janelaAberta || AV.abrirDepois) return; // (abriu tocando num aviso: fica para a próxima vez)
+      await new Promise((ok) => {
+        const fim = () => { anotar(); ok(); }, n = faltam().length;
+        const j = abrirJanela('<div class="perm-topo"><span class="perm-mao" aria-hidden="true">👋</span><h2>Tudo pronto!</h2>' +
+          `<p data-sub>Falta só permitir ${n === 1 ? 'uma coisa' : 'estas ' + n + ' coisas'} para o app funcionar inteiro.</p></div><ul class="perm-lista"></ul>` +
+          `<p class="perm-dica">${/iPhone|iPad/i.test(navigator.userAgent || '') ? 'O iPhone vai perguntar uma de cada vez. Toque em <b>Permitir</b>.' : 'O celular vai perguntar. Escolha <b>Permitir ao acessar o site</b>, para ele não perguntar de novo.'}</p>` +
+          '<button class="botao grande perm-verde" type="button" data-tudo>Permitir tudo</button><button class="perm-depois" type="button" data-depois>Agora não</button>', { aoFechar: fim, fecharFora: false });
+        j.classList.add('perm-tela');
+        j.parentNode.classList.add('perm-fundo');
+        const q = (s) => j.querySelector(s), desenhar = () => { q('.perm-lista').innerHTML = ordem.map(t => this.linha(t, como[t])).join(''); };
+        const sair = () => { janelaAberta.aoFechar = null; fecharJanela(); fim(); };
+        desenhar();
+        q('[data-depois]').onclick = sair;
+        q('[data-tudo]').onclick = async () => {
+          const b = q('[data-tudo]');
+          b.disabled = true;
+          b.textContent = 'Responda à pergunta do celular…';
+          for (const t of faltam()) { como[t] = await this.pedir(t); if (!j.isConnected) return; desenhar(); } // (fechou pelo "voltar" no meio)
+          const f = faltam();
+          q('[data-sub]').textContent = f.length ? 'Pode usar assim mesmo.' : 'Está tudo permitido.';
+          q('.perm-dica').innerHTML = f.includes('avisos') ? 'Os avisos podem ser ligados depois em <b>Mais › Avisos no celular</b>.' : f.length ? 'O celular pergunta de novo quando você for gravar um pedido.' : '';
+          q('[data-depois]').classList.add('oculto');
+          b.disabled = false;
+          b.textContent = f.length ? 'Continuar' : 'Começar a usar';
+          b.onclick = sair;
+        };
+      });
+    }
+  };
+  // VX2.3: às vezes o Chrome trata o endereço como não seguro. Aí ele não deixa instalar nem ligar a biometria, e não diz por quê: em vez do "Instale o app", que não ia
+  // funcionar, o Início avisa. Como saber: ele não ofereceu instalar e recusa na hora um pedido de biometria que não mostra nada na tela.
+  let BLOQUEADO = false, vendoBloqueio = Promise.resolve();
+  async function verBloqueio() {
+    if (InstalarAdm.situacao() !== 'menu' || Digital.ligada()) return;
+    let agora = false;
+    try {
+      if (!window.PublicKeyCredential || !PublicKeyCredential.isConditionalMediationAvailable || !(await PublicKeyCredential.isConditionalMediationAvailable())) return;
+      const parar = new AbortController();
+      setTimeout(() => parar.abort(), 300);
+      await navigator.credentials.get({ mediation: 'conditional', signal: parar.signal, publicKey: { challenge: Digital.aleatorio(32), userVerification: 'preferred', allowCredentials: [] } });
+    } catch (e) { agora = /certificate/i.test(String((e && e.message) || '')); }
+    if (agora !== BLOQUEADO) { BLOQUEADO = agora; desenharInstalar(); if (TELA === 'inicio' && D) redesenhar(); }
+  }
+  setTimeout(() => { vendoBloqueio = verBloqueio(); }, 1200); // (dá tempo de o Chrome oferecer instalar)
+  const htmlBloqueado = () => '<div class="alerta-caixa laranja"><span>⚠️ O Chrome está tratando este endereço como <b>não seguro</b>. Por enquanto, ele não deixa instalar o app nem ligar a biometria. O resto funciona. Quando isso mudar, o botão de instalar aparece aqui.</span></div>';
+  /** Entrou: o que aparece uma vez só neste celular. comSenha: acabou de digitar a senha (aí oferece a digital). */
+  async function primeiraVezAqui(comSenha) {
+    await vendoBloqueio;
+    await Permissoes.primeiraVez();
+    if (comSenha && !BLOQUEADO) await oferecerDigital();
+  }
+
   let PORTAO = false;   // true: o aparelho já está conectado; falta só a digital ou a senha para abrir
   let DIGITAL_FALHOU = false;
-  function liberarApp() {
+  function liberarApp(comSenha) {
     PORTAO = false;
     history.replaceState({ tela: 'inicio', d: 0 }, '', location.pathname);
     mostrar('inicio');
     mostrarGuardado().then(() => carregar()).then(depoisDeEntrar); // v17: o que estava guardado aparece na hora
+    primeiraVezAqui(comSenha); // VX2.3
   }
   /** v5: tocou num aviso com o app fechado (abre a tela dele) e os pedidos do 🐞 que ficaram esperando. */
   function depoisDeEntrar() {
@@ -3674,11 +3771,12 @@ function lerItensEd() {
     modoSenha(salva);
     if (salva) $('ent-texto').textContent = 'É só clicar em Entrar.';
     desenharInstalar(); // VX2.2
-    if (comDigital && !InstalarAdm.soChrome()) setTimeout(entrarComDigital, 350);
+    if (InstalarAdm.soChrome()) { AdminFundo.enviarTodos().catch(() => { /* tenta de novo na próxima vez */ }); return; } // VX2.3: por aqui não abre mais, mas um pedido do 🐞 que ficou guardado neste navegador vai
+    if (comDigital) setTimeout(entrarComDigital, 350);
   }
   let pedindoDigital = false; // a pergunta do celular está na tela
   async function entrarComDigital() {
-    if (!PORTAO) return;
+    if (!PORTAO || InstalarAdm.soChrome()) return;
     $('ent-digital-msg').textContent = 'Confirme com a sua digital…';
     pedindoDigital = true;
     const ok = await Digital.conferir();
@@ -3729,7 +3827,7 @@ function lerItensEd() {
     $('ent-erro').textContent = msg;
     $('ent-senha').value = '';
     $('entrar-versao').textContent = nomeDaVersao(VERSAO_ADMIN);
-    $('ent-texto').textContent = 'Área só do organizador. Entre com a senha do painel.';
+    $('ent-texto').textContent = 'Entre com a senha do painel.';
     $('ent-rodape').classList.remove('oculto');
     modoEntrar(false);
     SenhaSalva.esquecer(); // v14: o aparelho saiu (ou a senha do painel mudou): a senha salva deixa de valer
@@ -3746,6 +3844,7 @@ function lerItensEd() {
     mostrarEntrar(msg);
   }
   async function entrar() {
+    if (InstalarAdm.soChrome()) return; // VX2.3
     // v14: senha salva neste computador: libera direto (a conexão do aparelho é conferida ao carregar; se caiu, pede a senha)
     if (PORTAO && TOKEN && $('ent-senha').dataset.salva === '1' && SenhaSalva.ligada()) { liberarApp(); return; }
     const senha = $('ent-senha').value;
@@ -3766,7 +3865,7 @@ function lerItensEd() {
           if (e.codigo !== 'acao_desconhecida') throw e;
           conferido = false; // servidor antigo (sem conferirSenha): entra do jeito de sempre
         }
-        if (conferido) { if (querSalvar) SenhaSalva.salvar(); else SenhaSalva.esquecer(); liberarApp(); oferecerDigital(); return; }
+        if (conferido) { if (querSalvar) SenhaSalva.salvar(); else SenhaSalva.esquecer(); liberarApp(true); return; }
       }
       const r = await api('entrar', { senha, aparelho: descricaoAparelho() });
       TOKEN = r.token;
@@ -3777,7 +3876,7 @@ function lerItensEd() {
       PORTAO = false;
       history.replaceState({ tela: 'inicio', d: 0 }, '');
       mostrar('inicio');
-      oferecerDigital();
+      primeiraVezAqui(true); // VX2.3
       await carregar();
       depoisDeEntrar(); // v5
     } catch (e) {
